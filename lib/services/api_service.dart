@@ -105,6 +105,24 @@ class ApiService {
     }
   }
 
+  static Future<void> verifyOtp(String email, String otp) async {
+    final response = await _handleRequest(() async {
+      return await http.post(
+        Uri.parse('$baseUrl/auth/verify-otp'),
+        headers: await _getHeaders(needsAuth: false),
+        body: jsonEncode({
+          'email': email,
+          'otp': otp,
+        }),
+      );
+    });
+
+    if (response.statusCode != 200) {
+      final error = jsonDecode(response.body);
+      throw Exception(error['message'] ?? 'Invalid or expired OTP');
+    }
+  }
+
   static Future<void> resetPassword(String email, String otp, String newPassword) async {
     final response = await _handleRequest(() async {
       return await http.post(

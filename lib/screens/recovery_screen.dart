@@ -271,12 +271,11 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
                     }
                     setState(() => _isLoading = true);
                     try {
-                      // Verify OTP by attempting to reset password with a dummy password
-                      // The backend will verify the OTP and return an error if invalid
-                      // We'll just verify the OTP is valid, then proceed to step 3
-                      // Actually, we should verify OTP separately, but since the backend
-                      // doesn't have a verify-only endpoint, we'll proceed to step 3
-                      // and verify during password reset
+                      // Verify OTP with backend
+                      await ApiService.verifyOtp(
+                        _emailController.text.trim(),
+                        _otpController.text.trim(),
+                      );
                       if (!mounted) return;
                       setState(() {
                         _currentStep = 2;

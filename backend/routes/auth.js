@@ -110,6 +110,32 @@ router.post('/forgot-password', async (req, res) => {
   }
 });
 
+// Verify OTP (without resetting password)
+router.post('/verify-otp', async (req, res) => {
+  const { email, otp } = req.body;
+  if (!email || !validator.isEmail(email) || !otp) {
+    return res.status(400).json({ message: 'Email and OTP required' });
+  }
+
+  try {
+    const user = await User.findOne({
+      email,
+      resetOTP: otp,
+      resetOTPExpires: { $gt: new Date() },
+    });
+
+    if (!user) {
+      return res.status(400).json({ message: 'Invalid or expired code' });
+    }
+
+    // OTP is valid (don't clear it yet, will be cleared on password reset)
+    res.json({ message: 'OTP verified successfully', valid: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // Reset password using OTP
 router.post('/reset-password', async (req, res) => {
   const { email, otp, newPassword } = req.body;
