@@ -117,9 +117,24 @@ class ApiService {
       );
     });
 
-    if (response.statusCode != 200) {
-      final error = jsonDecode(response.body);
-      throw Exception(error['message'] ?? 'Invalid or expired OTP');
+    if (response.statusCode == 200) {
+      // OTP is valid
+      return;
+    } else {
+      // Handle error response
+      try {
+        final error = jsonDecode(response.body);
+        throw Exception(error['message'] ?? 'Invalid or expired OTP');
+      } catch (e) {
+        // If response body is not JSON, use status code message
+        if (response.statusCode == 400) {
+          throw Exception('Invalid or expired OTP');
+        } else if (response.statusCode == 500) {
+          throw Exception('Server error. Please try again.');
+        } else {
+          throw Exception('Failed to verify OTP. Status: ${response.statusCode}');
+        }
+      }
     }
   }
 

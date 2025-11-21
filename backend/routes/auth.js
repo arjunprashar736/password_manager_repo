@@ -73,7 +73,9 @@ router.post('/forgot-password', async (req, res) => {
   if (!email || !validator.isEmail(email)) return res.status(400).json({ message: 'Valid email required' });
 
   try {
-    const user = await User.findOne({ email });
+    // Normalize email (lowercase, trim) to match how it's stored
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await User.findOne({ email: normalizedEmail });
     // Always respond success message to avoid email enumeration
     const genericMsg = { message: 'If the email exists, a reset code was sent' };
 
@@ -113,25 +115,51 @@ router.post('/forgot-password', async (req, res) => {
 // Verify OTP (without resetting password)
 router.post('/verify-otp', async (req, res) => {
   const { email, otp } = req.body;
-  if (!email || !validator.isEmail(email) || !otp) {
+  
+  // Validate input
+  if (!email || !otp) {
     return res.status(400).json({ message: 'Email and OTP required' });
+  }
+  
+  if (!validator.isEmail(email)) {
+    return res.status(400).json({ message: 'Valid email required' });
+  }
+  
+  // Ensure OTP is a string and validate format
+  const otpStr = String(otp).trim();
+  if (otpStr.length !== 6 || !/^\d{6}$/.test(otpStr)) {
+    return res.status(400).json({ message: 'OTP must be 6 digits' });
   }
 
   try {
-    const user = await User.findOne({
-      email,
-      resetOTP: otp,
-      resetOTPExpires: { $gt: new Date() },
-    });
-
+    // Normalize email (lowercase, trim) to match how it's stored
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await User.findOne({ email: normalizedEmail });
+    
     if (!user) {
+      // Don't reveal if email exists (security)
+      return res.status(400).json({ message: 'Invalid or expired code' });
+    }
+
+    // Check if OTP exists
+    if (!user.resetOTP) {
+      return res.status(400).json({ message: 'Invalid or expired code' });
+    }
+
+    // Check if OTP matches (compare as strings)
+    if (String(user.resetOTP).trim() !== otpStr) {
+      return res.status(400).json({ message: 'Invalid or expired code' });
+    }
+
+    // Check if OTP hasn't expired
+    if (!user.resetOTPExpires || new Date(user.resetOTPExpires) <= new Date()) {
       return res.status(400).json({ message: 'Invalid or expired code' });
     }
 
     // OTP is valid (don't clear it yet, will be cleared on password reset)
     res.json({ message: 'OTP verified successfully', valid: true });
   } catch (err) {
-    console.error(err);
+    console.error('Verify OTP error:', err);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -144,13 +172,22 @@ router.post('/reset-password', async (req, res) => {
   }
 
   try {
-    const user = await User.findOne({
-      email,
-      resetOTP: otp,
-      resetOTPExpires: { $gt: new Date() },
-    });
-
+    // Normalize email and OTP
+    const normalizedEmail = email.toLowerCase().trim();
+    const otpStr = String(otp).trim();
+    
+    const user = await User.findOne({ email: normalizedEmail });
+    
     if (!user) {
+      return res.status(400).json({ message: 'Invalid or expired code' });
+    }
+
+    // Check OTP match and expiration
+    if (!user.resetOTP || String(user.resetOTP).trim() !== otpStr) {
+      return res.status(400).json({ message: 'Invalid or expired code' });
+    }
+
+    if (!user.resetOTPExpires || new Date(user.resetOTPExpires) <= new Date()) {
       return res.status(400).json({ message: 'Invalid or expired code' });
     }
 

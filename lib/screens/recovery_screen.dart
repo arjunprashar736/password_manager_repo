@@ -281,13 +281,25 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
                         _currentStep = 2;
                         _isLoading = false;
                       });
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('OTP verified successfully'),
+                          backgroundColor: Colors.green,
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
                     } catch (e) {
                       if (!mounted) return;
                       setState(() => _isLoading = false);
+                      String errorMessage = e.toString().replaceAll('Exception: ', '');
+                      if (errorMessage.isEmpty) {
+                        errorMessage = 'Failed to verify OTP. Please check your code and try again.';
+                      }
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text(e.toString().replaceAll('Exception: ', '')),
+                          content: Text(errorMessage),
                           backgroundColor: Colors.red,
+                          duration: const Duration(seconds: 3),
                         ),
                       );
                     }
